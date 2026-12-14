@@ -136,6 +136,26 @@ let quoteTimer;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let reviewsLoaded = false;
 let lastReviewLayout = "";
+function motionBurst(button) {
+  if (reducedMotion() || !button?.isConnected) return;
+  const rect=button.getBoundingClientRect();
+  for(let i=0;i<8;i++){
+    const p=document.createElement("i");p.className="motion-particle";p.style.left=rect.left+rect.width/2+"px";p.style.top=rect.top+rect.height/2+"px";p.style.background=button.classList.contains("down")?"#e0a09b":"#b6ca9e";document.body.append(p);
+    const angle=i*Math.PI/4;const distance=24+i%3*9;
+    p.animate([{transform:"translate(-50%,-50%) scale(1)",opacity:1},{transform:"translate("+Math.cos(angle)*distance+"px,"+Math.sin(angle)*distance+"px) scale(.2)",opacity:0}],{duration:550,easing:"cubic-bezier(.16,1,.3,1)"}).finished.then(()=>p.remove(),()=>p.remove());
+  }
+}
+let cardObserver;
+function revealCards(grid, previous) {
+  cardObserver?.disconnect();
+  if(reducedMotion())return;
+  if("IntersectionObserver" in window) cardObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){entry.target.classList.remove("motion-wait");entry.target.animate([{opacity:0,transform:"translateY(18px)"},{opacity:1,transform:"translateY(0)"}],{duration:520,easing:"cubic-bezier(.16,1,.3,1)"});cardObserver.unobserve(entry.target);}}},{threshold:.08});
+  grid.querySelectorAll(".review-card").forEach(card=>{
+    const id=card.querySelector("[data-id]")?.dataset.id;const old=previous.get(id);const now=card.getBoundingClientRect();
+    if(old){const x=old.left-now.left,y=old.top-now.top;if(x||y)card.animate([{transform:"translate("+x+"px,"+y+"px)"},{transform:"translate(0,0)"}],{duration:400,easing:"cubic-bezier(.16,1,.3,1)"});}
+    else if(cardObserver){card.classList.add("motion-wait");cardObserver.observe(card);}
+  });
+}
 function startHeroQuotes() {
   clearInterval(quoteTimer);
   const el = document.querySelector(".hero-card-quote");
@@ -172,12 +192,14 @@ function startHeroQuotes() {
     await el.animate([{opacity:1,transform:"translateY(0)",filter:"blur(0px)"},{opacity:0,transform:"translateY(-12px)",filter:"blur(5px)"}],{duration:320,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"}).finished;
     next();
     el.getAnimations().forEach(a => a.cancel());
-    el.animate([{opacity:0,transform:"translateY(14px)",filter:"blur(6px)"},{opacity:1,transform:"translateY(0)",filter:"blur(0px)"}],{duration:650,easing:"cubic-bezier(.16,1,.3,1)"});
+    const words=el.textContent.split(/\s+/);el.replaceChildren();
+    const line=document.createElement("span");line.className="quote-words";el.append(line);
+    words.forEach((word,i)=>{if(i)line.append(" ");const span=document.createElement("span");span.textContent=word;line.append(span);span.animate([{opacity:0,transform:"translateY(12px)",filter:"blur(4px)"},{opacity:1,transform:"translateY(0)",filter:"blur(0px)"}],{duration:580,delay:i*42,fill:"backwards",easing:"cubic-bezier(.16,1,.3,1)"});});
   },8000);
 }
 
 function page() {
-  appRoot.innerHTML = `${header()}<main><section class="hero"><div class="hero-copy"><div class="eyebrow">СООБЩЕСТВО TOOLGOOL</div><h1>Опыт людей.<br><em>Честно и по делу.</em></h1><p class="hero-subtitle">Отзывы о проектах Toolgool от тех, кто уже ими пользуется. Читай, сравнивай и оценивай то, что оказалось полезным.</p><a class="hero-link" href="#reviews">Смотреть отзывы <span aria-hidden="true">↓</span></a></div><aside class="hero-card" aria-label="О сообществе отзывов"><div class="hero-card-top"><span class="hero-card-mark">TL / R</span><span class="hero-live"><i></i> ОТКРЫТОЕ СООБЩЕСТВО</span></div><div class="hero-card-quote">«Лучше один раз услышать тех, кто уже попробовал»</div><div class="quote-progress" aria-hidden="true"><i></i></div><div class="hero-card-foot"><span>TL REVIEWS</span><span>ЛЮДИ · ПРОЕКТЫ · ОПЫТ</span></div></aside><div class="hero-index">01 <span></span> ОБЩЕСТВЕННЫЕ ОТЗЫВЫ</div></section><section class="content" id="reviews"><div class="toolbar"><div class="section-heading"><div><div class="section-label">ГОЛОСА СООБЩЕСТВА</div><h2>Отзывы<span id="review-count" class="section-count">ЗАГРУЖАЕМ…</span></h2></div></div><div class="controls"><label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" class="search" type="search" placeholder="Поиск по отзывам" aria-label="Найти отзыв"></label><select class="select" id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="helpful">Сначала полезные</option><option value="rating">По оценке</option></select></div></div><section id="rating-summary" class="rating-summary" aria-label="Общая оценка сообщества" hidden></section><div id="review-grid" class="review-grid"><div class="empty-state"><span class="spinner"></span><p>Подключаемся к отзывам…</p></div></div><div class="bottom-note"><span>Отзывы помогают понять, чего ждать от проектов Toolgool.</span><a href="https://support.toolgool.site/">Есть вопрос? Открой центр поддержки <span aria-hidden="true">↗</span></a></div></section></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
+  appRoot.innerHTML = `${header()}<main><section class="hero"><div class="hero-copy"><div class="eyebrow">СООБЩЕСТВО TOOLGOOL</div><h1>Опыт людей.<br><em>Честно и по делу.</em></h1><p class="hero-subtitle">Отзывы о проектах Toolgool от тех, кто уже ими пользуется. Читай, сравнивай и оценивай то, что оказалось полезным.</p><a class="hero-link" href="#reviews">Смотреть отзывы <span aria-hidden="true">↓</span></a></div><aside class="hero-card" aria-label="О сообществе отзывов"><div class="hero-card-top"><span class="hero-card-mark">TL / R</span><span class="hero-live"><i></i> ОТКРЫТОЕ СООБЩЕСТВО</span></div><div class="hero-card-quote">«Лучше один раз услышать тех, кто уже попробовал»</div><div class="quote-progress" aria-hidden="true"><i></i></div><div class="hero-card-foot"><span>TL REVIEWS</span><span>ЛЮДИ · ПРОЕКТЫ · ОПЫТ</span></div></aside><div class="hero-index">01 <span></span> ОБЩЕСТВЕННЫЕ ОТЗЫВЫ</div></section><section class="content" id="reviews"><div class="toolbar"><div class="section-heading"><div><div class="section-label">ГОЛОСА СООБЩЕСТВА</div><h2>Отзывы<span id="review-count" class="section-count">ЗАГРУЖАЕМ…</span></h2></div></div><div class="controls"><label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" class="search" type="search" placeholder="Поиск по отзывам" aria-label="Найти отзыв"></label><select class="select" id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="helpful">Сначала полезные</option><option value="rating">По оценке</option></select></div></div><section id="rating-summary" class="rating-summary" aria-label="Общая оценка сообщества" hidden></section><div id="review-grid" class="review-grid"><div class="review-skeleton" aria-label="Загрузка отзывов"><i></i><i></i><i></i><i></i></div><div class="review-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div><div class="bottom-note"><span>Отзывы помогают понять, чего ждать от проектов Toolgool.</span><a href="https://support.toolgool.site/">Есть вопрос? Открой центр поддержки <span aria-hidden="true">↗</span></a></div></section></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
   startHeroQuotes();
   document.querySelector("#search").addEventListener("input", renderReviews);
   document.querySelector("#sort").addEventListener("change", renderReviews);
@@ -212,13 +234,16 @@ function renderRatingSummary() {
   const avg = total ? counts.reduce((a,b,i)=>a+b*i,0)/total : 0;
   const key = counts.join(",");
   if (el.dataset.key === key) return;
+  const previousAvg=Number(el.dataset.avg||0);el.dataset.avg=String(avg);
   el.dataset.key = key;
   el.hidden = false;
-  el.innerHTML = `<div class="rating-overview"><div class="section-label">ОЦЕНКА СООБЩЕСТВА</div><div class="rating-big">${total ? avg.toFixed(1).replace(".",",") : "—"}<small> / 5</small></div><div class="rating-summary-stars" aria-label="Средняя оценка ${avg.toFixed(1)} из 5"><span>★★★★★</span><span aria-hidden="true" style="width:${avg/5*100}%">★★★★★</span></div><div class="rating-total">Оценок: ${total}</div></div><div class="rating-distribution">${[5,4,3,2,1].map(n=>{const pct=total?counts[n]/total*100:0;return `<div class="rating-dist-row" aria-label="${n} звёзд: ${counts[n]} оценок"><span>${n} <small>★</small></span><div class="rating-track"><i style="--rating-width:${pct}%"></i></div><span class="rating-dist-count">${counts[n]}</span></div>`;}).join("")}</div>`;
+  el.innerHTML = `<div class="rating-overview"><div class="section-label">ОЦЕНКА СООБЩЕСТВА</div><div class="rating-big"><span class="rating-value">${total ? avg.toFixed(1).replace(".",",") : "—"}</span><small> / 5</small></div><div class="rating-summary-stars" aria-label="Средняя оценка ${avg.toFixed(1)} из 5"><span>★★★★★</span><span aria-hidden="true" style="width:${avg/5*100}%">★★★★★</span></div><div class="rating-total">Оценок: ${total}</div></div><div class="rating-distribution">${[5,4,3,2,1].map(n=>{const pct=total?counts[n]/total*100:0;return `<div class="rating-dist-row" aria-label="${n} звёзд: ${counts[n]} оценок"><span>${n} <small>★</small></span><div class="rating-track"><i style="--rating-width:${pct}%"></i></div><span class="rating-dist-count">${counts[n]}</span></div>`;}).join("")}</div>`;
+  if(total && !reducedMotion()){const node=el.querySelector(".rating-value");const start=performance.now();const tick=now=>{if(!node.isConnected)return;const t=Math.min(1,(now-start)/700);node.textContent=(previousAvg+(avg-previousAvg)*(1-Math.pow(1-t,3))).toFixed(1).replace(".",",");if(t<1)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
 }
 function renderReviews() {
   const grid = document.querySelector("#review-grid");
   if (!grid) return;
+  if (!reviewsLoaded) return;
   renderRatingSummary();
   const term = (document.querySelector("#search")?.value || "").trim().toLowerCase();
   const mode = document.querySelector("#sort")?.value || "new";
@@ -251,6 +276,7 @@ function renderReviews() {
     });
     return;
   }
+  const previous=new Map([...grid.querySelectorAll(".review-card")].map(card=>[card.querySelector("[data-id]")?.dataset.id,card.getBoundingClientRect()]));
   grid.innerHTML = items.map((item,index) => {
     const count = voteCounts(item.id);
     const myVote = authUser?.uid ? Number(votes[item.id]?.[authUser.uid] || 0) : 0;
@@ -258,6 +284,7 @@ function renderReviews() {
     const contactUrl = safeUrl(item.contactUrl);
     return `<article class="review-card" style="--card-delay:${Math.min(index,8)*45}ms"><div class="review-top"><span class="project-pill"><span class="project-dot" aria-hidden="true"></span>${esc(item.project || "Toolgool")}</span><time class="review-date">${dateText(item.createdAt)}</time></div><div class="review-rating"><span class="stars" aria-label="Оценка ${rating} из 5">${"★".repeat(rating)}<span class="empty-stars">${"★".repeat(5-rating)}</span></span><span class="rating-number">${rating}.0</span></div><h3 class="review-title">${esc(item.title || "Отзыв")}</h3><p class="review-text">${esc(item.text || "")}</p><div class="review-bottom"><div class="review-author"><span class="avatar">${esc((item.name||"?").trim().slice(0,1).toUpperCase())}</span><div class="author-copy"><div class="author-name">${esc(item.name || "Автор отзыва")}</div>${contactUrl ? `<a class="author-link" href="${esc(contactUrl)}" target="_blank" rel="noopener noreferrer">Связаться <span aria-hidden="true">↗</span></a>` : '<div class="author-label">АВТОР ОТЗЫВА</div>'}</div></div><div class="vote-row" aria-label="Оценить отзыв"><button class="vote ${myVote===1?"active":""}" data-vote="1" data-id="${esc(item.id)}" aria-label="Полезный отзыв" aria-pressed="${myVote===1}"><span aria-hidden="true">↑</span><span>${count.up}</span></button><button class="vote down ${myVote===-1?"active":""}" data-vote="-1" data-id="${esc(item.id)}" aria-label="Не полезный отзыв" aria-pressed="${myVote===-1}"><span aria-hidden="true">↓</span><span>${count.down}</span></button></div></div></article>`;
   }).join("");
+  revealCards(grid,previous);
   grid.querySelectorAll("[data-vote]").forEach(button => button.addEventListener("click", () => castVote(button.dataset.id, Number(button.dataset.vote), button)));
 }
 function safeUrl(value) {
@@ -277,6 +304,7 @@ async function castVote(id, value, button) {
     else await set(voteRef, value);
     const current = [...document.querySelectorAll("[data-vote]")].find(b=>b.dataset.id===id && Number(b.dataset.vote)===value);
     if (current && !reducedMotion()) { current.classList.remove("vote-pulse"); void current.offsetWidth; current.classList.add("vote-pulse"); }
+    if(oldValue !== value) motionBurst(current);
     notify(oldValue === value ? "Оценка убрана" : "Спасибо за оценку");
   } catch (error) {
     console.error("Vote failed", error);
@@ -285,7 +313,7 @@ async function castVote(id, value, button) {
 }
 function notify(message) {
   const toast = document.querySelector("#toast"); if (!toast) return;
-  toast.textContent = message; toast.classList.add("show"); clearTimeout(statusTimer); statusTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  toast.textContent = message; toast.classList.remove("motion-toast"); void toast.offsetWidth; toast.classList.add("show","motion-toast"); clearTimeout(statusTimer); statusTimer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
 function adminPage() {
