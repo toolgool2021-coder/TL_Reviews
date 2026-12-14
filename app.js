@@ -1,0 +1,164 @@
+import { firebaseConfig } from "./firebase-config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, onValue, set, remove, push, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const ADMIN_UID = "Ry9R5dDIfFVkVDXHPoKNun6MZTi2";
+const appRoot = document.querySelector("#app");
+const params = new URLSearchParams(location.search);
+const isAdmin = params.get("admin") === "1";
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateText = value => Number.isFinite(Number(value)) && Number(value) > 0 ? new Date(Number(value)).toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"}) : "только что";
+let auth, db, authUser = null, authReady = Promise.resolve(), reviews = {}, votes = {}, reviewOff, votesOff, statusTimer;
+
+try {
+  const firebaseApp = initializeApp(firebaseConfig);
+  auth = getAuth(firebaseApp);
+  db = getDatabase(firebaseApp);
+  authReady = new Promise(resolve => {
+    const unsubscribe = onAuthStateChanged(auth, user => { authUser = user; unsubscribe(); resolve(user); });
+  });
+  onAuthStateChanged(auth, user => { authUser = user; renderReviews(); });
+} catch (error) {
+  console.error("Firebase initialization failed", error);
+}
+
+function header() {
+  return `<header class="site-header"><a class="brand" href="./"><span class="brand-mark">TL</span><span>TL<span style="color:var(--lime)">.</span> REVIEWS <small>COMMUNITY VOICES</small></span></a><nav class="header-right" aria-label="Навигация"><a href="https://support.toolgool.site/" target="_blank" rel="noopener noreferrer">ЦЕНТР ПОДДЕРЖКИ ↗</a><a href="https://toolgool.site/">TOOLGOOL.SITE ↗</a>${isAdmin?'<a href="https://support.toolgool.site/?admin=1&section=reviews">ПАНЕЛЬ TL SUPPORT ↗</a>':''}</nav></header>`;
+}
+function footer() {
+  return `<footer class="site-footer"><span>© TOOLGOOL · TL REVIEWS</span><span>ОТЗЫВЫ СООБЩЕСТВА · <a href="https://support.toolgool.site/">ПОДДЕРЖКА ↗</a></span></footer>`;
+}
+function page() {
+  appRoot.innerHTML = `${header()}<main><section class="hero"><div class="hero-copy"><div class="eyebrow">МНЕНИЯ ЛЮДЕЙ · TL / COMMUNITY</div><h1>Слова,<br>которые <em>остаются.</em></h1><p class="hero-subtitle">Здесь собраны впечатления людей о проектах Toolgool. Читай, оценивай и находи то, что действительно важно.</p></div><div class="hero-orbit" aria-hidden="true"><span class="orbit-dot"></span></div><div class="orbit-note">Слова сообщества<br>имеют значение ✳</div><div class="orbit-index">REVIEW / VOICE / 001</div></section><div class="ticker" aria-hidden="true"><div class="ticker-track"><span>TL / REVIEWS</span><b>✳</b><span>РЕАЛЬНЫЙ ОПЫТ</span><b>✳</b><span>ГОЛОС СООБЩЕСТВА</span><b>✳</b><span>TOOLGOOL PROJECTS</span><b>✳</b><span>TL / REVIEWS</span><b>✳</b><span>РЕАЛЬНЫЙ ОПЫТ</span><b>✳</b><span>ГОЛОС СООБЩЕСТВА</span><b>✳</b><span>TOOLGOOL PROJECTS</span><b>✳</b></div></div><section class="content"><div class="toolbar"><div class="section-heading"><h2>Отзывы</h2><span id="review-count" class="section-count">ЗАГРУЖАЕМ…</span></div><div class="controls"><label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" class="search" type="search" placeholder="Найти отзыв…" aria-label="Найти отзыв"></label><select class="select" id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="helpful">Полезные</option><option value="rating">По оценке</option></select></div></div><div id="review-grid" class="review-grid"><div class="empty-state"><span class="spinner"></span><p>Подключаемся к отзывам…</p></div></div><div class="bottom-note"><span>Публикация и управление отзывами доступны владельцу сайта.</span><strong>ТВОЁ МНЕНИЕ МОЖЕТ ПОМОЧЬ ДРУГИМ</strong></div></section></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
+  document.querySelector("#search").addEventListener("input", renderReviews);
+  document.querySelector("#sort").addEventListener("change", renderReviews);
+  if (!db) showLoadError("Не удалось подключиться к Firebase.");
+  else {
+    reviewOff?.(); votesOff?.();
+    reviewOff = onValue(ref(db, "publicReviews"), snapshot => {
+      reviews = snapshot.val() || {};
+      renderReviews();
+    }, error => { console.error(error); showLoadError("Не удалось загрузить отзывы. Проверь настройки Firebase."); });
+    votesOff = onValue(ref(db, "reviewVotes"), snapshot => { votes = snapshot.val() || {}; renderReviews(); }, error => console.error("Votes unavailable", error));
+  }
+}
+function showLoadError(message) {
+  const grid = document.querySelector("#review-grid");
+  if (grid) grid.innerHTML = `<div class="error-banner"><strong>Отзывы пока недоступны</strong>${esc(message)}</div>`;
+  const count = document.querySelector("#review-count"); if (count) count.textContent = "ОШИБКА";
+}
+function voteCounts(id) {
+  const group = votes[id] || {};
+  let up = 0, down = 0;
+  for (const value of Object.values(group)) { if (Number(value) === 1) up++; else if (Number(value) === -1) down++; }
+  return {up, down};
+}
+function renderReviews() {
+  const grid = document.querySelector("#review-grid");
+  if (!grid) return;
+  const term = (document.querySelector("#search")?.value || "").trim().toLowerCase();
+  const mode = document.querySelector("#sort")?.value || "new";
+  let items = Object.entries(reviews).map(([id, item]) => ({id, ...item})).filter(item => {
+    const value = `${item.name||""} ${item.title||""} ${item.text||""} ${item.project||""}`.toLowerCase();
+    return !term || value.includes(term);
+  });
+  const allCount = Object.keys(reviews).length;
+  const count = document.querySelector("#review-count");
+  if (count) count.textContent = `${String(allCount).padStart(2,"0")} ${allCount === 1 ? "ОТЗЫВ" : "ОТЗЫВОВ"}`;
+  items.sort((a,b) => {
+    if (mode === "rating") return Number(b.rating||0)-Number(a.rating||0) || Number(b.createdAt||0)-Number(a.createdAt||0);
+    if (mode === "helpful") { const av=voteCounts(a.id), bv=voteCounts(b.id); return (bv.up-bv.down)-(av.up-av.down) || Number(b.createdAt||0)-Number(a.createdAt||0); }
+    return Number(b.createdAt||0)-Number(a.createdAt||0);
+  });
+  if (!items.length) {
+    grid.innerHTML = allCount ? `<div class="empty-state"><div class="empty-icon">⌕</div><h3>Ничего не нашлось</h3><p>Попробуй изменить запрос или очистить поиск.</p></div>` : `<div class="empty-state"><div class="empty-icon">✳</div><h3>Первые отзывы скоро появятся</h3><p>Страница уже готова встречать мнения сообщества.</p></div>`;
+    return;
+  }
+  grid.innerHTML = items.map(item => {
+    const count = voteCounts(item.id);
+    const myVote = authUser?.uid ? Number(votes[item.id]?.[authUser.uid] || 0) : 0;
+    const rating = Math.max(0, Math.min(5, Number(item.rating || 0)));
+    const contactUrl = safeUrl(item.contactUrl);
+    return `<article class="review-card"><div class="review-top"><span class="project-pill">${esc(item.project || "Toolgool")}</span><time class="review-date">${dateText(item.createdAt)}</time></div><div class="stars" aria-label="Оценка ${rating} из 5">${"★".repeat(rating)}<span style="color:#4d5147">${"★".repeat(5-rating)}</span></div><h3 class="review-title">${esc(item.title || "Отзыв")}</h3><p class="review-text">${esc(item.text || "")}</p><div class="review-bottom"><div class="review-author"><span class="avatar">${esc((item.name||"?").trim().slice(0,1).toUpperCase())}</span><div class="author-copy"><div class="author-name">${esc(item.name || "Автор отзыва")}</div>${contactUrl ? `<a class="author-link" href="${esc(contactUrl)}" target="_blank" rel="noopener noreferrer">Связаться с автором ↗</a>` : '<div class="author-label">АВТОР ОТЗЫВА</div>'}</div></div><div class="vote-row" aria-label="Оценить отзыв"><button class="vote ${myVote===1?"active":""}" data-vote="1" data-id="${esc(item.id)}" aria-label="Нравится"><span>↑</span><span>${count.up}</span></button><button class="vote down ${myVote===-1?"active":""}" data-vote="-1" data-id="${esc(item.id)}" aria-label="Не нравится"><span>↓</span><span>${count.down}</span></button></div></div></article>`;
+  }).join("");
+  grid.querySelectorAll("[data-vote]").forEach(button => button.addEventListener("click", () => castVote(button.dataset.id, Number(button.dataset.vote), button)));
+}
+function safeUrl(value) {
+  try { const url = new URL(String(value || "")); return ["https:","http:"].includes(url.protocol) ? url.href : ""; } catch { return ""; }
+}
+async function castVote(id, value, button) {
+  button.disabled = true;
+  try {
+    await authReady;
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const uid = auth.currentUser.uid;
+    const voteRef = ref(db, `reviewVotes/${id}/${uid}`);
+    const oldValue = Number(votes[id]?.[uid] || 0);
+    if (oldValue === value) await remove(voteRef);
+    else await set(voteRef, value);
+    notify(oldValue === value ? "Оценка убрана" : "Спасибо за оценку");
+  } catch (error) {
+    console.error("Vote failed", error);
+    notify("Не удалось сохранить оценку. Проверь доступ Firebase.");
+  } finally { button.disabled = false; }
+}
+function notify(message) {
+  const toast = document.querySelector("#toast"); if (!toast) return;
+  toast.textContent = message; toast.classList.add("show"); clearTimeout(statusTimer); statusTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+function adminPage() {
+  const isAuthenticated = auth.currentUser && !auth.currentUser.isAnonymous && auth.currentUser.uid === ADMIN_UID;
+  if (!isAuthenticated) {
+    appRoot.innerHTML = `${header()}<main class="admin-login"><div class="section-label">TL REVIEWS / ADMIN</div><h1>Вход владельца</h1><p>Войдите в аккаунт владельца Firebase, который используется на сайте TL Support.</p><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><div id="login-error" class="form-error"></div><button class="primary-button">Войти в панель</button></form></main>${footer()}`;
+    document.querySelector("#login-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      try {
+        const { signInWithEmailAndPassword } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
+        const credential = await signInWithEmailAndPassword(auth, form.elements.email.value.trim(), form.elements.password.value);
+        if (credential.user.uid !== ADMIN_UID) { await (await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js")).signOut(auth); throw new Error("Этот аккаунт не имеет доступа к панели."); }
+        adminPage();
+      } catch (error) { document.querySelector("#login-error").textContent = error.message || "Не удалось войти."; }
+    });
+    return;
+  }
+  renderAdminPanel();
+}
+function renderAdminPanel(editId = "") {
+  const item = reviews[editId] || {};
+  const isEdit = Boolean(editId);
+  const list = Object.entries(reviews).map(([id, value]) => ({id,...value})).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
+  appRoot.innerHTML = `${header()}<main class="admin-panel"><div class="section-label">ЗАКРЫТАЯ ЗОНА / TL REVIEWS</div><h1 style="font:600 34px var(--display);letter-spacing:-.06em;margin:14px 0 5px">Управление отзывами</h1><p style="font-size:12px;color:var(--muted)">Отзыв сразу появится на TL Reviews. Добавь ссылку, чтобы посетитель мог связаться с автором.</p><div class="admin-tabs"><a href="?admin=1" class="active">Отзывы</a><a href="https://support.toolgool.site/?admin=1">Входящие обращения ↗</a><a href="https://reviews.toolgool.site/">Открыть сайт ↗</a></div><h2>${isEdit ? "Изменить отзыв" : "Добавить отзыв"}</h2><form id="review-form" class="admin-form"><label class="field"><span>Имя или ник</span><input name="name" maxlength="50" required value="${esc(item.name||"")}" placeholder="Например, Toolgool"></label><label class="field"><span>Проект</span><input name="project" maxlength="40" required value="${esc(item.project||"")}" placeholder="Например, TL Plugins"></label><label class="field wide"><span>Заголовок</span><input name="title" maxlength="80" required value="${esc(item.title||"")}" placeholder="Коротко о впечатлении"></label><label class="field wide"><span>Текст отзыва</span><textarea name="text" maxlength="1200" minlength="8" required placeholder="Что понравилось человеку?">${esc(item.text||"")}</textarea></label><label class="field"><span>Оценка</span><select name="rating">${[5,4,3,2,1].map(n=>`<option value="${n}" ${Number(item.rating||5)===n?"selected":""}>${n} из 5</option>`).join("")}</select></label><label class="field"><span>Ссылка для связи с автором</span><input name="contactUrl" type="url" maxlength="500" value="${esc(item.contactUrl||"")}" placeholder="https://t.me/username"></label><div id="save-error" class="form-error wide"></div><div class="admin-actions"><button class="primary-button" type="submit">${isEdit?"Сохранить изменения":"Опубликовать отзыв"}</button>${isEdit?'<button id="cancel-edit" class="secondary-button" type="button">Отмена</button>':''}</div></form><h2>Опубликованные отзывы <span class="section-count">${list.length}</span></h2><div class="admin-list">${list.length?list.map(row=>`<article class="admin-review-row"><div class="admin-review-main"><strong>${esc(row.title||"Отзыв")}</strong><span>${esc(row.name||"Автор")} · ${esc(row.project||"Toolgool")}${row.contactUrl?` · ${esc(row.contactUrl)}`:" · без ссылки"}</span></div><div class="admin-row-actions"><button class="secondary-button" data-edit="${esc(row.id)}">Изменить</button><button class="danger-button" data-delete="${esc(row.id)}">Удалить</button></div></article>`).join(""):'<div class="empty-state"><h3>Пока отзывов нет</h3><p>Добавь первый отзыв в форме выше.</p></div>'}</div></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
+  document.querySelector("#review-form").addEventListener("submit", saveReview);
+  document.querySelector("#cancel-edit")?.addEventListener("click", () => { params.delete("edit"); history.replaceState({},"",`${location.pathname}?admin=1`); renderAdminPanel(); });
+  document.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>{params.set("edit",button.dataset.edit);history.replaceState({},"",`${location.pathname}?admin=1&edit=${encodeURIComponent(button.dataset.edit)}`);renderAdminPanel(button.dataset.edit);}));
+  document.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteReview(button.dataset.delete)));
+}
+async function saveReview(event) {
+  event.preventDefault();
+  const form=event.currentTarget, data=new FormData(form), error=document.querySelector("#save-error");
+  const url=String(data.get("contactUrl")||"").trim();
+  if(url && !safeUrl(url)){error.textContent="Ссылка должна начинаться с http:// или https://";return;}
+  const editId=params.get("edit");
+  const payload={name:String(data.get("name")||"").trim(),project:String(data.get("project")||"").trim(),title:String(data.get("title")||"").trim(),text:String(data.get("text")||"").trim(),rating:Number(data.get("rating")||5),contactUrl:url,updatedAt:serverTimestamp()};
+  try {
+    if(editId){await update(ref(db,`publicReviews/${editId}`),payload);notify("Изменения сохранены");params.delete("edit");history.replaceState({},"",`${location.pathname}?admin=1`);renderAdminPanel();}
+    else {const reviewRef=push(ref(db,"publicReviews"));await set(reviewRef,{...payload,createdAt:serverTimestamp()});notify("Отзыв опубликован");}
+  } catch (e) { console.error(e); error.textContent="Не удалось сохранить. Проверь, что обновлённые правила Firebase опубликованы."; }
+}
+async function deleteReview(id) {
+  if (!confirm("Удалить этот отзыв? Это действие нельзя отменить.")) return;
+  try { await remove(ref(db,`publicReviews/${id}`)); await remove(ref(db,`reviewVotes/${id}`)); notify("Отзыв удалён"); }
+  catch (error) { console.error(error); notify("Не удалось удалить отзыв. Проверь правила Firebase."); }
+}
+async function start() {
+  if (!db) { page(); showLoadError("Проверь настройки подключения Firebase."); return; }
+  if (isAdmin) {
+    await authReady;
+    adminPage();
+    reviewOff = onValue(ref(db,"publicReviews"),snapshot=>{reviews=snapshot.val()||{};if(document.querySelector(".admin-panel"))renderAdminPanel(params.get("edit")||"");});
+  } else page();
+}
+start();
