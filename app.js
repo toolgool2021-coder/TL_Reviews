@@ -29,8 +29,149 @@ function header() {
 function footer() {
   return `<footer class="site-footer"><span>© TOOLGOOL · TL REVIEWS</span><span>ОТЗЫВЫ СООБЩЕСТВА · <a href="https://support.toolgool.site/">ПОДДЕРЖКА ↗</a></span></footer>`;
 }
+
+const heroQuotes = [
+  "Лучше один раз услышать тех, кто уже попробовал",
+  "Опыт говорит громче обещаний",
+  "Хороший отзыв начинается с честности",
+  "За каждой оценкой стоит история",
+  "Качество видно в повседневных мелочах",
+  "Доверие складывается из поступков",
+  "Не всякая критика мешает расти",
+  "Мнение важно, когда оно искреннее",
+  "Польза заметнее красивых слов",
+  "Лучшие идеи рождаются из обратной связи",
+  "У каждого опыта свой голос",
+  "Впечатления не измеряются только звёздами",
+  "Честный разговор помогает двигаться дальше",
+  "Сначала попробуй, потом оцени",
+  "Детали меняют общее впечатление",
+  "Хороший проект умеет слушать",
+  "Ошибки тоже могут стать началом улучшений",
+  "Доверие нельзя заменить рекламой",
+  "Отзывы помогают увидеть другую сторону",
+  "Важнее быть полезным, чем идеальным",
+  "Одна деталь может изменить многое",
+  "Слова пользователей дополняют картину",
+  "Критика помогает заметить незаметное",
+  "Удобство проверяется на практике",
+  "Не каждый опыт похож на предыдущий",
+  "Сильные стороны видны в использовании",
+  "Открытость начинается с готовности слушать",
+  "Каждое мнение добавляет новый ракурс",
+  "Качество не нуждается в громких обещаниях",
+  "Хорошие решения выдерживают вопросы",
+  "Простота тоже заслуживает внимания",
+  "Отзыв помогает сделать осознанный выбор",
+  "Разные мнения делают картину полнее",
+  "Результат важнее впечатляющей презентации",
+  "Улучшения начинаются с наблюдений",
+  "Не бойся говорить о недостатках",
+  "Полезный отзыв объясняет причины",
+  "Оценка без контекста говорит не всё",
+  "Внимание к мелочам создаёт комфорт",
+  "Проекты меняются вместе с опытом людей",
+  "Хорошее впечатление хочется объяснить",
+  "Честность ценнее безупречной оценки",
+  "Не всё полезное заметно сразу",
+  "У каждого пользователя свои ожидания",
+  "Вопросы помогают находить решения",
+  "Доверие требует времени",
+  "Слушать не менее важно, чем создавать",
+  "Понятный интерфейс экономит внимание",
+  "Мнение может меняться вместе с проектом",
+  "Опыт помогает отличать нужное от лишнего",
+  "Обратная связь делает ошибки заметнее",
+  "Хорошая идея проверяется делом",
+  "Удобство начинается с понимания людей",
+  "Не все недостатки видны разработчику",
+  "Каждый отзыв может подсказать направление",
+  "Лучше конкретика, чем громкая похвала",
+  "Прогресс заметен в небольших изменениях",
+  "Пять звёзд не заменяют объяснения",
+  "Сложное можно сделать понятным",
+  "Честный отзыв не обязан быть положительным",
+  "Иногда важнее исправить, чем добавить",
+  "Удачные решения хочется использовать снова",
+  "Пользователь замечает то, что привычно автору",
+  "Хороший результат складывается постепенно",
+  "Смысл отзыва не только в оценке",
+  "Открытый диалог помогает понять ожидания",
+  "Даже короткий отзыв может быть полезным",
+  "Впечатление складывается из множества деталей",
+  "Понятность важнее лишних украшений",
+  "Качество проявляется в обычных задачах",
+  "Не стоит путать популярность с удобством",
+  "Развитие требует внимания к обратной связи",
+  "Любой проект можно увидеть иначе",
+  "Маленькое улучшение тоже имеет значение",
+  "Польза раскрывается в реальных ситуациях",
+  "Слушать критику значит замечать возможности",
+  "Хороший отзыв оставляет место для диалога",
+  "Не все вопросы требуют сложных ответов",
+  "Время показывает ценность решений",
+  "Внимание к людям меняет продукт",
+  "Удобство не должно требовать объяснений",
+  "Отзывы помогают расставлять приоритеты",
+  "Иногда один вопрос важнее десятка оценок",
+  "У каждого решения есть свои ограничения",
+  "Хорошие изменения заметны без анонсов",
+  "Прямой разговор экономит догадки",
+  "Понимание начинается с конкретных примеров",
+  "Не все ожидания можно предугадать",
+  "Обратная связь помогает проверить идеи",
+  "Доверие укрепляется последовательностью",
+  "Опыт нельзя заменить предположениями",
+  "Полезность важнее количества функций",
+  "Каждый взгляд открывает новые детали",
+  "Хороший проект оставляет место для роста",
+  "Оценивать стоит то, чем действительно пользовался",
+  "Мнение не обязано совпадать с большинством",
+  "Слова обретают смысл через опыт",
+  "Лучшие улучшения решают реальные проблемы",
+  "Честность помогает видеть проект целиком",
+  "Создавать лучше помогает умение слушать"
+];
+let quoteTimer;
+function startHeroQuotes() {
+  clearInterval(quoteTimer);
+  const el = document.querySelector(".hero-card-quote");
+  if (!el) return;
+  let pool = [], last = "";
+  const next = () => {
+    if (!pool.length) {
+      pool = [...heroQuotes];
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      if (pool.at(-1) === last) [pool[0], pool[pool.length - 1]] = [pool[pool.length - 1], pool[0]];
+    }
+    last = pool.pop();
+    el.textContent = "«" + last + "»";
+  };
+  // Reserve enough space for every quote at the current viewport width.
+  const measure = () => {
+    el.style.minHeight = "";
+    const current = el.textContent;
+    let height = 0;
+    for (const quote of heroQuotes) { el.textContent = "«" + quote + "»"; height = Math.max(height, el.getBoundingClientRect().height); }
+    el.textContent = current;
+    el.style.minHeight = Math.ceil(height) + "px";
+  };
+  next(); measure();
+  window.addEventListener("resize", measure);
+  document.fonts?.ready.then(measure);
+  quoteTimer = setInterval(async () => {
+    if (!el.isConnected || document.hidden) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !el.animate) { next(); return; }
+    await el.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(-5px)"}],{duration:220,fill:"forwards"}).finished;
+    next();
+    el.getAnimations().forEach(a => a.cancel());
+    el.animate([{opacity:0,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:320,easing:"ease-out"});
+  },8000);
+}
+
 function page() {
   appRoot.innerHTML = `${header()}<main><section class="hero"><div class="hero-copy"><div class="eyebrow">СООБЩЕСТВО TOOLGOOL</div><h1>Опыт людей.<br><em>Честно и по делу.</em></h1><p class="hero-subtitle">Отзывы о проектах Toolgool от тех, кто уже ими пользуется. Читай, сравнивай и оценивай то, что оказалось полезным.</p><a class="hero-link" href="#reviews">Смотреть отзывы <span aria-hidden="true">↓</span></a></div><aside class="hero-card" aria-label="О сообществе отзывов"><div class="hero-card-top"><span class="hero-card-mark">TL / R</span><span class="hero-live"><i></i> ОТКРЫТОЕ СООБЩЕСТВО</span></div><div class="hero-card-quote">«Лучше один раз услышать тех, кто уже попробовал»</div><div class="hero-card-foot"><span>TL REVIEWS</span><span>ЛЮДИ · ПРОЕКТЫ · ОПЫТ</span></div></aside><div class="hero-index">01 <span></span> ОБЩЕСТВЕННЫЕ ОТЗЫВЫ</div></section><section class="content" id="reviews"><div class="toolbar"><div class="section-heading"><div><div class="section-label">ГОЛОСА СООБЩЕСТВА</div><h2>Отзывы<span id="review-count" class="section-count">ЗАГРУЖАЕМ…</span></h2></div></div><div class="controls"><label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="search" class="search" type="search" placeholder="Поиск по отзывам" aria-label="Найти отзыв"></label><select class="select" id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="helpful">Сначала полезные</option><option value="rating">По оценке</option></select></div></div><div id="review-grid" class="review-grid"><div class="empty-state"><span class="spinner"></span><p>Подключаемся к отзывам…</p></div></div><div class="bottom-note"><span>Отзывы помогают понять, чего ждать от проектов Toolgool.</span><a href="https://support.toolgool.site/">Есть вопрос? Открой центр поддержки <span aria-hidden="true">↗</span></a></div></section></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
+  startHeroQuotes();
   document.querySelector("#search").addEventListener("input", renderReviews);
   document.querySelector("#sort").addEventListener("change", renderReviews);
   if (!db) showLoadError("Не удалось подключиться к Firebase.");
