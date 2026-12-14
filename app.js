@@ -154,11 +154,73 @@ async function deleteReview(id) {
   catch (error) { console.error(error); notify("Не удалось удалить отзыв. Проверь правила Firebase."); }
 }
 async function start() {
+  const inviteId = params.get("invite");
+  if (inviteId) { await renderReviewSubmission(inviteId); return; }
   if (!db) { page(); showLoadError("Проверь настройки подключения Firebase."); return; }
   if (isAdmin) {
     await authReady;
     adminPage();
     reviewOff = onValue(ref(db,"publicReviews"),snapshot=>{reviews=snapshot.val()||{};if(document.querySelector(".admin-panel"))renderAdminPanel(params.get("edit")||"");});
   } else page();
+}
+async function renderReviewSubmission(inviteId) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(inviteId)) {
+    appRoot.innerHTML = `${header()}<main class="review-submit-shell"><div class="section-label">TL REVIEWS / ПРИГЛАШЕНИЕ</div><h1>Ссылка не распознана</h1><p>Попроси владельца сайта прислать новую ссылку.</p></main>${footer()}`;
+    return;
+  }
+  appRoot.innerHTML = `${header()}<main class="review-submit-shell"><div class="section-label">TL REVIEWS / ТВОЙ ОПЫТ</div><h1>Оставь свой отзыв<span>.</span></h1><p class="review-submit-intro">Расскажи, как тебе проект. Отзыв появится на сайте после проверки владельцем.</p><div id="submit-state" class="review-submit-state"><span class="spinner"></span><span>Проверяем приглашение…</span></div><form id="guest-review-form" class="review-submit-form" hidden><label class="field"><span>Проект</span><input name="project" maxlength="50" required placeholder="Например, TL Plugins"></label><label class="field"><span>Заголовок</span><input name="title" maxlength="80" required placeholder="Коротко о впечатлении"></label><label class="field wide"><span>Текст отзыва</span><textarea name="text" maxlength="1200" minlength="8" required placeholder="Что тебе понравилось или что можно улучшить?"></textarea><small class="field-hint"><span id="review-char-count">0</span> / 1200</small></label><label class="field"><span>Оценка</span><select name="rating"><option value="5">5 из 5</option><option value="4">4 из 5</option><option value="3">3 из 5</option><option value="2">2 из 5</option><option value="1">1 из 5</option></select></label><label class="field"><span>Ник <small>необязательно</small></span><input name="name" maxlength="50" placeholder="Оставь пустым, если не нужен"></label><label class="anonymous-choice wide"><input type="checkbox" name="anonymous" checked><span><strong>Опубликовать анонимно</strong><small>Твой ник не будет виден в карточке отзыва.</small></span></label><label class="field wide"><span>Ссылка для связи <small>необязательно</small></span><input name="contactUrl" type="url" maxlength="500" placeholder="https://t.me/username"><small class="field-hint">Если добавишь ссылку, она будет видна вместе с отзывом.</small></label><div id="guest-review-error" class="form-error wide" role="status" hidden></div><button class="primary-button review-submit-button" type="submit"><span>Отправить на проверку</span><span aria-hidden="true">↗</span></button><p class="review-submit-privacy wide">Отправка не публикует отзыв сразу. Сначала его проверит владелец сайта.</p></form></main>${footer()}`;
+  const state = document.querySelector("#submit-state");
+  const form = document.querySelector("#guest-review-form");
+  try {
+    if (!db || !auth) throw new Error("Firebase не подключён");
+    await authReady;
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const active = await get(ref(db, `reviewInvites/${inviteId}/active`));
+    if (!active.exists() || active.val() !== true) throw new Error("Эта ссылка уже использована или закрыта. Попроси владельца создать новую.");
+    state.hidden = true;
+    form.hidden = false;
+    form.elements.text.addEventListener("input", () => { document.querySelector("#review-char-count").textContent = String(form.elements.text.value.length); });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const error = document.querySelector("#guest-review-error");
+      const data = new FormData(form);
+      const nickname = String(data.get("name") || "").trim();
+      const anonymous = form.elements.anonymous.checked;
+      const contactUrl = String(data.get("contactUrl") || "").trim();
+      if (contactUrl && !safeUrl(contactUrl)) { error.textContent = "Ссылка должна начинаться с http:// или https://"; error.hidden = false; return; }
+      const button = form.querySelector("button[type=submit]"); button.disabled = true;
+      const timestamp = Date.now();
+      const submission = {
+        name: nickname,
+        publicName: anonymous || !nickname ? "Анонимно" : nickname,
+        anonymous,
+        project: String(data.get("project") || "").trim(),
+        title: String(data.get("title") || "").trim(),
+        text: String(data.get("text") || "").trim(),
+        rating: Number(data.get("rating") || 5),
+        contactUrl,
+        status: "pending",
+        submitterUid: auth.currentUser.uid,
+        submittedAt: timestamp
+      };
+      try {
+        const activeCheck = await get(ref(db, `reviewInvites/${inviteId}/active`));
+        if (!activeCheck.exists() || activeCheck.val() !== true) throw new Error("Ссылка уже закрыта.");
+        await set(ref(db, `reviewSubmissions/${inviteId}`), submission);
+        try { await set(ref(db, `reviewInvites/${inviteId}/active`), false); } catch (closeError) { console.warn("Submission saved but invite could not be closed", closeError); }
+        form.hidden = true;
+        state.hidden = false;
+        state.classList.add("success");
+        state.innerHTML = `<span class="submit-success-mark">✓</span><strong>Отзыв отправлен</strong><span>Спасибо! Он появится на сайте, когда владелец его одобрит.</span>`;
+      } catch (submitError) {
+        console.error("Review submission failed", submitError);
+        error.textContent = "Не удалось отправить. Возможно, эту одноразовую ссылку уже использовали.";
+        error.hidden = false;
+        button.disabled = false;
+      }
+    });
+  } catch (error) {
+    state.innerHTML = `<strong>Приглашение недоступно</strong><span>${esc(error.message || "Не удалось проверить ссылку.")}</span>`;
+  }
 }
 start();
