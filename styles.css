@@ -92,3 +92,24 @@ body:before{background:radial-gradient(ellipse at 78% 11%,rgba(113,139,104,.1),t
 .author-link:hover span{transform:translate(2px,-2px)}
 @media(max-width:650px){.rating-summary{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px;padding:17px 14px;margin-bottom:17px}.rating-overview .section-label{font-size:8px;line-height:1.5}.rating-big{font-size:43px}.rating-big small{font-size:11px}.rating-summary-stars{font-size:15px;letter-spacing:1px}.rating-dist-row{grid-template-columns:22px minmax(0,1fr) 24px;gap:5px;font-size:10px}.rating-distribution{gap:9px}.rating-track{height:6px}.rating-total{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.quote-progress{display:none}.rating-track i,.vote-pulse:after{animation:none!important}.review-card{animation-delay:0ms!important}}
+
+/* Motion system v8 */
+.quote-words{display:block}.quote-words>span{display:inline-block}
+.motion-particle{position:fixed;width:5px;height:5px;border-radius:50%;pointer-events:none;z-index:1000}
+.review-card{animation:none!important}.review-card.motion-wait{opacity:0}
+.rating-dist-row:nth-child(2) i{animation-delay:70ms}.rating-dist-row:nth-child(3) i{animation-delay:140ms}.rating-dist-row:nth-child(4) i{animation-delay:210ms}.rating-dist-row:nth-child(5) i{animation-delay:280ms}
+.review-skeleton{min-height:250px;border:1px solid #a9bf9120;border-radius:5px 22px 5px 22px;background:#232621;padding:24px;display:grid;align-content:center;gap:18px}
+.review-skeleton i{display:block;height:12px;border-radius:5px;background:linear-gradient(100deg,#ffffff08 25%,#ffffff16 50%,#ffffff08 75%);background-size:220% 100%;animation:tl-shimmer 1.8s linear infinite}
+.review-skeleton i:nth-child(1){width:30%}.review-skeleton i:nth-child(2){width:55%;height:22px}.review-skeleton i:nth-child(4){width:70%}
+@keyframes tl-shimmer{to{background-position:-220% 0}}
+.hero-card{isolation:isolate}.hero-card:after{content:"“";position:absolute;right:15px;top:22%;font:150px Georgia,serif;color:#b6ca9e0b;pointer-events:none;z-index:-1;animation:tl-float 8s ease-in-out infinite}
+@keyframes tl-float{50%{transform:translateY(-10px) rotate(-5deg)}}
+body:before{animation:tl-ambient 18s ease-in-out infinite alternate}
+@keyframes tl-ambient{from{opacity:.65}to{opacity:1}}
+.brand-mark{position:relative}.brand-mark:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff26 50%,transparent 65%);transform:translateX(-110%);animation:tl-logo 9s ease-in-out infinite;pointer-events:none}
+@keyframes tl-logo{0%,80%{transform:translateX(-110%)}95%,100%{transform:translateX(110%)}}
+.status.motion-toast.show{animation:tl-toast .35s cubic-bezier(.16,1,.3,1) both}
+@keyframes tl-toast{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+.status.motion-toast.show:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:#b6ca9e;transform-origin:left;animation:tl-toast-time 2.6s linear forwards}
+@keyframes tl-toast-time{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.review-card.motion-wait{opacity:1}.hero-card:after,.brand-mark:after,body:before,.review-skeleton i,.status.motion-toast.show:after{animation:none!important}}
