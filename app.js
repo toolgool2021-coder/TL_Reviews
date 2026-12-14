@@ -24,7 +24,7 @@ try {
 }
 
 function header() {
-  return `<header class="site-header"><a class="brand" href="./"><span class="brand-mark">TL</span><span>TL<span style="color:var(--lime)">.</span> REVIEWS <small>COMMUNITY VOICES</small></span></a><nav class="header-right" aria-label="Навигация"><a href="https://support.toolgool.site/" target="_blank" rel="noopener noreferrer">ЦЕНТР ПОДДЕРЖКИ ↗</a><a href="https://toolgool.site/">TOOLGOOL.SITE ↗</a>${isAdmin?'<a href="https://support.toolgool.site/?admin=1&section=reviews">ПАНЕЛЬ TL SUPPORT ↗</a>':''}</nav></header>`;
+  return `<header class="site-header"><a class="brand" href="./"><span class="brand-mark" style="overflow:hidden;padding:0"><img src="./assets/icon.png" alt="" width="48" height="48" style="width:100%;height:100%;object-fit:cover;display:block"></span><span>TL<span style="color:var(--lime)">.</span> REVIEWS <small>COMMUNITY VOICES</small></span></a><nav class="header-right" aria-label="Навигация"><a href="https://support.toolgool.site/" target="_blank" rel="noopener noreferrer">ЦЕНТР ПОДДЕРЖКИ ↗</a><a href="https://toolgool.site/">TOOLGOOL.SITE ↗</a>${isAdmin?'<a href="https://support.toolgool.site/?admin=1&section=reviews">ПАНЕЛЬ TL SUPPORT ↗</a>':''}</nav></header>`;
 }
 function footer() {
   return `<footer class="site-footer"><span>© TOOLGOOL · TL REVIEWS</span><span>ОТЗЫВЫ СООБЩЕСТВА · <a href="https://support.toolgool.site/">ПОДДЕРЖКА ↗</a></span></footer>`;
