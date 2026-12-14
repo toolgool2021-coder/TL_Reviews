@@ -13,19 +13,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1">
-  <script type="module" src="app.js?v=1"></script>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script type="module" src="app.js?v=2"></script>
   <title>TL Reviews — голоса сообщества</title>
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
   <div id="app"><div class="boot"><span class="spinner"></span> Собираем отзывы…</div></div>
-  <aside class="browser-notice" id="browser-notice" role="dialog" aria-modal="true" aria-labelledby="browser-notice-title">
-    <div class="browser-notice-card"><span class="notice-mark">↗</span><div class="notice-kicker">ВАЖНО ДЛЯ РАБОТЫ САЙТА</div><h2 id="browser-notice-title">Открой сайт в оригинальном браузере</h2><p>Используйте Chrome, Firefox, Яндекс Браузер или другой полноценный браузер. Во встроенном браузере Telegram некоторые функции могут работать некорректно.</p><div class="notice-actions"><button id="notice-copy" type="button" class="notice-secondary">Скопировать ссылку</button><button id="notice-close" type="button" class="primary-button">Понятно, продолжить</button></div></div>
+  <aside class="browser-notice" id="browser-notice" role="dialog" aria-modal="true" aria-labelledby="browser-notice-title" hidden>
+    <div class="browser-notice-card"><div class="notice-topline"><span class="notice-mark" aria-hidden="true">↗</span><span class="notice-kicker">ВАЖНО ДЛЯ РАБОТЫ САЙТА</span><span class="notice-code">TL / WEB</span></div><h2 id="browser-notice-title">Открой сайт<br>в оригинальном браузере</h2><p>Используйте Chrome, Firefox, Яндекс Браузер или другой полноценный браузер. Во встроенном браузере Telegram некоторые функции могут работать некорректно.</p><div class="notice-actions"><button id="notice-dismiss" type="button" class="notice-secondary">Не показывать снова</button><button id="notice-close" type="button" class="primary-button">Продолжить <span aria-hidden="true">↗</span></button></div><div class="notice-foot"><span>TL REVIEWS</span><span>01 / 01</span></div></div>
   </aside>
   <script>
-    document.querySelector("#notice-close").addEventListener("click", () => document.querySelector("#browser-notice").remove());
-    document.querySelector("#notice-copy").addEventListener("click", async event => { try { await navigator.clipboard.writeText(location.href); event.currentTarget.textContent = "Ссылка скопирована"; } catch { event.currentTarget.textContent = location.href; } });
+    (() => {
+      const notice = document.querySelector("#browser-notice");
+      const key = "tl-browser-notice-dismissed-v1";
+      let dismissed = false;
+      try { dismissed = localStorage.getItem(key) === "1"; } catch {}
+      if (!dismissed) notice.hidden = false;
+      const close = remember => {
+        notice.hidden = true;
+        if (remember) { try { localStorage.setItem(key, "1"); } catch {} }
+      };
+      document.querySelector("#notice-close").addEventListener("click", () => close(false));
+      document.querySelector("#notice-dismiss").addEventListener("click", () => close(true));
+    })();
   </script>
 </body>
 </html>
