@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getDatabase, ref, get, onValue, set, remove, push, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const ADMIN_UID = "Ry9R5dDIfFVkVDXHPoKNun6MZTi2";
+const ADMIN_UID = "Ec3x4NJPz2UrstMyKoAMvKZACYy1";
 const appRoot = document.querySelector("#app");
 const params = new URLSearchParams(location.search);
 const isAdmin = params.get("admin") === "1";
