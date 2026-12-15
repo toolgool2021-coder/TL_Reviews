@@ -1,11 +1,10 @@
-// Общая Firebase Web-конфигурация TL Support.
+// Firebase Web-конфигурация отдельного проекта TL Reviews.
 export const firebaseConfig = {
-  apiKey: "AIzaSyD-k6Nft8BIL3hHWJuNEZKOv0XoPdHEEYg",
-  authDomain: "tl-support-95c07.firebaseapp.com",
-  databaseURL: "https://tl-support-95c07-default-rtdb.asia-southeast1.firebasedatabase.app",
-  storageBucket: "tl-support-95c07.firebasestorage.app",
-  projectId: "tl-support-95c07",
-  messagingSenderId: "95245254285",
-  appId: "1:95245254285:web:1e00275adbca9e5cb8ecc4",
-  measurementId: "G-RH6VCBKLSF"
+  apiKey: "AIzaSyDeYqWvXMyk39gMiFPvreHu0fc3fYNKR0",
+  authDomain: "tl-reviews-ee455.firebaseapp.com",
+  databaseURL: "https://tl-reviews-ee455-default-rtdb.asia-southeast1.firebasedatabase.app",
+  storageBucket: "tl-reviews-ee455.firebasestorage.app",
+  projectId: "tl-reviews-ee455",
+  messagingSenderId: "191793478827",
+  appId: "1:191793478827:web:bbd334e256e420b3494bee"
 };
