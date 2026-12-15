@@ -1,6 +1,6 @@
 // Firebase Web-конфигурация отдельного проекта TL Reviews.
 export const firebaseConfig = {
-  apiKey: "AIzaSyDeYqWvXMyk39gMiFPvreHu0fc3fYNKR0",
+  apiKey: "AIzaSyDeqYqWvXMyk39gMiFPvreHu0fc3fYNKR0",
   authDomain: "tl-reviews-ee455.firebaseapp.com",
   databaseURL: "https://tl-reviews-ee455-default-rtdb.asia-southeast1.firebasedatabase.app",
   storageBucket: "tl-reviews-ee455.firebasestorage.app",
