@@ -113,3 +113,23 @@ body:before{animation:tl-ambient 18s ease-in-out infinite alternate}
 .status.motion-toast.show:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:#b6ca9e;transform-origin:left;animation:tl-toast-time 2.6s linear forwards}
 @keyframes tl-toast-time{to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.review-card.motion-wait{opacity:1}.hero-card:after,.brand-mark:after,body:before,.review-skeleton i,.status.motion-toast.show:after{animation:none!important}}
+
+
+/* Extra motion accents */
+.review-card{isolation:isolate}
+.review-card>*{position:relative;z-index:1}
+.review-card:after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;background:linear-gradient(112deg,transparent 28%,rgba(182,202,158,.1) 48%,transparent 68%);transform:translateX(-120%)}
+.review-card:hover:after{opacity:1;animation:card-sheen .9s cubic-bezier(.16,1,.3,1) both}
+@keyframes card-sheen{to{transform:translateX(120%);opacity:0}}
+.review-card:hover .stars{animation:star-lift .5s cubic-bezier(.16,1,.3,1)}
+@keyframes star-lift{45%{transform:translateY(-3px) scale(1.07);text-shadow:0 0 15px #b6ca9e78}}
+.hero-card.quote-change{animation:quote-card-flash .72s cubic-bezier(.16,1,.3,1)}
+@keyframes quote-card-flash{35%{transform:scale(1.018);box-shadow:0 20px 55px #07090730,0 0 35px #b6ca9e1d}100%{transform:scale(1)}}
+.rating-summary{position:relative;overflow:hidden}
+.rating-summary:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,#b6ca9e0b 50%,transparent 70%);transform:translateX(-120%)}
+.rating-summary:hover:after{animation:rating-sheen 1.2s ease both}
+@keyframes rating-sheen{to{transform:translateX(120%)}}
+.rating-dist-count.count-bump{animation:count-bump .42s cubic-bezier(.16,1,.3,1)}
+@keyframes count-bump{45%{transform:translateY(-3px) scale(1.12);color:#e4efda;text-shadow:0 0 12px #b6ca9e70}}
+.vote-count.count-bump{animation:count-bump .38s cubic-bezier(.16,1,.3,1)}
+@media(prefers-reduced-motion:reduce){.review-card:hover:after,.review-card:hover .stars,.hero-card.quote-change,.rating-summary:hover:after,.rating-dist-count.count-bump,.vote-count.count-bump{animation:none!important}}
