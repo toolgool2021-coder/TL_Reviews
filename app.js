@@ -9,7 +9,7 @@ const params = new URLSearchParams(location.search);
 const isAdmin = params.get("admin") === "1";
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateText = value => Number.isFinite(Number(value)) && Number(value) > 0 ? new Date(Number(value)).toLocaleDateString("ru-RU", {day:"numeric", month:"long", year:"numeric"}) : "только что";
-let auth, db, authUser = null, authReady = Promise.resolve(), reviews = {}, votes = {}, reviewOff, votesOff, statusTimer;
+let auth, db, authUser = null, authReady = Promise.resolve(), reviews = {}, votes = {}, reviewOff, votesOff, statusTimer, reviewSubmissions = {}, reviewInvites = {}, reviewSubmissionsOff, reviewInvitesOff;
 
 try {
   const firebaseApp = initializeApp(firebaseConfig);
@@ -335,10 +335,132 @@ function notify(message) {
   toast.textContent = message; toast.classList.remove("motion-toast"); void toast.offsetWidth; toast.classList.add("show","motion-toast"); clearTimeout(statusTimer); statusTimer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
+
+let reviewWorkflowSubscriptionsStarted = false;
+function startReviewWorkflow() {
+  if (reviewWorkflowSubscriptionsStarted) return;
+  reviewWorkflowSubscriptionsStarted = true;
+  reviewSubmissionsOff = onValue(ref(db, "reviewSubmissions"), snapshot => {
+    reviewSubmissions = snapshot.val() || {};
+    renderReviewWorkflow();
+  }, error => {
+    console.error("Review submissions unavailable", error);
+    const host = document.querySelector("#review-queue-list");
+    if (host) host.innerHTML = '<div class="error-banner">Не удалось загрузить очередь отзывов. Проверь правила базы TL Reviews.</div>';
+  });
+  reviewInvitesOff = onValue(ref(db, "reviewInvites"), snapshot => {
+    reviewInvites = snapshot.val() || {};
+    renderReviewWorkflow();
+  }, error => {
+    console.error("Review invitations unavailable", error);
+    const host = document.querySelector("#review-invite-list");
+    if (host) host.innerHTML = '<div class="error-banner">Не удалось загрузить ссылки. Проверь правила базы TL Reviews.</div>';
+  });
+}
+function renderReviewWorkflow() {
+  const queueHost = document.querySelector("#review-queue-list");
+  const count = document.querySelector("#review-queue-count");
+  const pending = Object.entries(reviewSubmissions)
+    .map(([id, item]) => ({id, ...item}))
+    .filter(item => (item.status || "pending") === "pending")
+    .sort((a, b) => Number(b.submittedAt || 0) - Number(a.submittedAt || 0));
+  if (count) count.textContent = String(pending.length).padStart(2, "0");
+  if (queueHost) {
+    queueHost.innerHTML = pending.length ? pending.map(item => {
+      const contact = safeUrl(item.contactUrl);
+      const date = dateText(item.submittedAt);
+      return '<article class="review-moderation-card"><div class="review-moderation-meta"><span>' + esc(item.project || "Проект") + '</span><time>' + esc(date) + '</time></div><div class="review-moderation-copy"><h3>' + esc(item.title || "Отзыв") + '</h3><p>' + esc(item.text || "") + '</p></div><div class="review-moderation-author"><span class="review-moderation-avatar">' + esc((item.publicName || "А").slice(0, 1).toUpperCase()) + '</span><div><strong>' + esc(item.publicName || "Анонимно") + '</strong><small>' + (item.anonymous && item.name ? "Ник скрыт: " + esc(item.name) : contact ? "Есть ссылка для связи" : "Без ссылки для связи") + '</small></div>' + (contact ? '<a href="' + esc(contact) + '" target="_blank" rel="noopener noreferrer">Связь ↗</a>' : "") + '</div><div class="review-moderation-actions"><button class="moderate-approve" data-approve-review="' + esc(item.id) + '">Одобрить и опубликовать</button><button class="moderate-reject" data-reject-review="' + esc(item.id) + '">Отклонить</button></div></article>';
+    }).join("") : '<div class="review-invite-empty">Новых отзывов пока нет. Ответы из одноразовых форм появятся здесь.</div>';
+    queueHost.querySelectorAll("[data-approve-review]").forEach(button => button.addEventListener("click", () => approveReviewSubmission(button.dataset.approveReview)));
+    queueHost.querySelectorAll("[data-reject-review]").forEach(button => button.addEventListener("click", () => rejectReviewSubmission(button.dataset.rejectReview)));
+  }
+  const inviteHost = document.querySelector("#review-invite-list");
+  if (inviteHost) {
+    const active = Object.entries(reviewInvites)
+      .map(([id, item]) => ({id, ...item}))
+      .filter(item => item.active === true)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .slice(0, 8);
+    inviteHost.innerHTML = active.length ? active.map(item => {
+      const link = location.origin + location.pathname + "?invite=" + encodeURIComponent(item.id);
+      return '<article class="review-invite-row"><div class="review-invite-copy"><strong>' + esc(item.label || "Одноразовое приглашение") + '</strong><span>Можно отправить</span></div><button class="copy-invite-button" data-copy-invite="' + esc(link) + '" type="button">Копировать</button></article>';
+    }).join("") : '<div class="review-invite-empty">Активных ссылок нет. Создай приглашение для автора.</div>';
+    inviteHost.querySelectorAll("[data-copy-invite]").forEach(button => button.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(button.dataset.copyInvite); button.textContent = "Скопировано"; }
+      catch { button.textContent = button.dataset.copyInvite; }
+    }));
+  }
+}
+async function createReviewInvite(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.querySelector("#review-invite-result");
+  button.disabled = true;
+  try {
+    const inviteRef = push(ref(db, "reviewInvites"));
+    const label = String(new FormData(form).get("label") || "").trim();
+    await set(inviteRef, {active: true, createdAt: Date.now(), label});
+    const link = location.origin + location.pathname + "?invite=" + encodeURIComponent(inviteRef.key);
+    status.innerHTML = '<span class="invite-created-label">ССЫЛКА СОЗДАНА</span><div class="invite-created-link"><input readonly value="' + esc(link) + '" aria-label="Одноразовая ссылка"><button type="button" id="copy-created-invite">Копировать</button></div><small>Ссылка закроется после отправки одного отзыва.</small>';
+    status.hidden = false;
+    document.querySelector("#copy-created-invite").addEventListener("click", async event => {
+      try { await navigator.clipboard.writeText(link); event.currentTarget.textContent = "Скопировано"; }
+      catch { event.currentTarget.textContent = "Скопируй ссылку вручную"; }
+    });
+    form.reset();
+    notify("Одноразовая ссылка создана");
+  } catch (error) {
+    console.error("Review invite creation failed", error);
+    status.textContent = "Не удалось создать ссылку. Проверь правила Firebase проекта TL Reviews.";
+    status.hidden = false;
+  } finally { button.disabled = false; }
+}
+async function cleanupClosedReviewInvites() {
+  const closed = Object.entries(reviewInvites).filter(([, item]) => item.active !== true).map(([id]) => id);
+  if (!closed.length) { notify("Закрытых ссылок нет"); return; }
+  if (!confirm("Удалить " + closed.length + " закрытых приглашений? Отзывы останутся в очереди и на сайте.")) return;
+  const changes = {};
+  closed.forEach(id => { changes["reviewInvites/" + id] = null; });
+  try { await update(ref(db), changes); notify("Закрытые ссылки удалены"); }
+  catch (error) { console.error("Invite cleanup failed", error); notify("Не удалось удалить закрытые ссылки"); }
+}
+async function approveReviewSubmission(id) {
+  const item = reviewSubmissions[id];
+  if (!item) return;
+  const reviewRef = push(ref(db, "publicReviews"));
+  const now = Date.now();
+  const published = {name: String(item.publicName || "Анонимно"), project: String(item.project || "Другой проект"), title: String(item.title || "Отзыв"), text: String(item.text || ""), rating: Number(item.rating || 5), contactUrl: String(item.contactUrl || ""), createdAt: now, updatedAt: now};
+  try {
+    await update(ref(db), {
+      ["publicReviews/" + reviewRef.key]: published,
+      ["reviewSubmissions/" + id]: null,
+      ["reviewInvites/" + id]: null
+    });
+    notify("Отзыв опубликован");
+  } catch (error) {
+    console.error("Review approval failed", error);
+    notify("Не удалось опубликовать отзыв. Проверь правила TL Reviews.");
+  }
+}
+async function rejectReviewSubmission(id) {
+  if (!confirm("Отклонить отзыв? Он не появится на сайте, а одноразовая ссылка будет удалена.")) return;
+  try {
+    await update(ref(db), {
+      ["reviewSubmissions/" + id + "/status"]: "rejected",
+      ["reviewInvites/" + id]: null
+    });
+    notify("Отзыв отклонён");
+  } catch (error) {
+    console.error("Review rejection failed", error);
+    notify("Не удалось отклонить отзыв. Проверь правила TL Reviews.");
+  }
+}
+
 function adminPage() {
   const isAuthenticated = auth.currentUser && !auth.currentUser.isAnonymous && auth.currentUser.uid === ADMIN_UID;
   if (!isAuthenticated) {
-    appRoot.innerHTML = `${header()}<main class="admin-login"><div class="section-label">TL REVIEWS / ADMIN</div><h1>Вход владельца</h1><p>Войдите в аккаунт владельца Firebase, который используется на сайте TL Support.</p><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><div id="login-error" class="form-error"></div><button class="primary-button">Войти в панель</button></form></main>${footer()}`;
+    appRoot.innerHTML = `${header()}<main class="admin-login"><div class="section-label">TL REVIEWS / ADMIN</div><h1>Вход владельца</h1><p>Войдите в Firebase-аккаунт администратора проекта TL Reviews.</p><form id="login-form"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><div id="login-error" class="form-error"></div><button class="primary-button">Войти в панель</button></form></main>${footer()}`;
     document.querySelector("#login-form").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -352,13 +474,17 @@ function adminPage() {
     return;
   }
   renderAdminPanel();
+  startReviewWorkflow();
 }
 function renderAdminPanel(editId = "") {
   const item = reviews[editId] || {};
   const isEdit = Boolean(editId);
   const list = Object.entries(reviews).map(([id, value]) => ({id,...value})).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
-  appRoot.innerHTML = `${header()}<main class="admin-panel"><div class="section-label">ЗАКРЫТАЯ ЗОНА / TL REVIEWS</div><h1 class="admin-page-title">Управление отзывами</h1><p class="admin-page-intro">Опубликованный отзыв сразу появится на TL Reviews. Добавь ссылку, если читатели должны связаться с автором.</p><div class="admin-tabs"><a href="?admin=1" class="active">Отзывы</a><a href="https://support.toolgool.site/?admin=1">Входящие обращения ↗</a><a href="https://reviews.toolgool.site/">Открыть сайт ↗</a></div><div class="admin-editor-heading"><div><div class="section-label">${isEdit ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ ПУБЛИКАЦИЯ"}</div><h2>${isEdit ? "Изменить отзыв" : "Добавить отзыв"}</h2></div><span class="editor-step">01 <i></i> 02</span></div><form id="review-form" class="admin-form"><label class="field"><span>Автор</span><input name="name" maxlength="50" required value="${esc(item.name||"")}" placeholder="Имя или ник"></label><label class="field"><span>Проект</span><input name="project" maxlength="40" required value="${esc(item.project||"")}" placeholder="Например, TL Plugins"></label><label class="field wide"><span>Заголовок отзыва</span><input name="title" maxlength="80" required value="${esc(item.title||"")}" placeholder="Коротко о впечатлении"></label><label class="field wide"><span>Текст отзыва</span><textarea name="text" maxlength="1200" minlength="8" required placeholder="Что человек думает о проекте?">${esc(item.text||"")}</textarea><small class="field-hint">До 1200 символов</small></label><label class="field"><span>Оценка</span><select name="rating">${[5,4,3,2,1].map(n=>`<option value="${n}" ${Number(item.rating||5)===n?"selected":""}>${n} из 5</option>`).join("")}</select></label><label class="field"><span>Связь с автором <small>необязательно</small></span><input name="contactUrl" type="url" maxlength="500" value="${esc(item.contactUrl||"")}" placeholder="https://t.me/username"><small class="field-hint">Ссылка будет открываться в новой вкладке.</small></label><div id="save-error" class="form-error wide"></div><div class="admin-actions"><button class="primary-button" type="submit"><span>${isEdit?"Сохранить изменения":"Опубликовать отзыв"}</span><span aria-hidden="true">↗</span></button>${isEdit?'<button id="cancel-edit" class="secondary-button" type="button">Отмена</button>':''}</div></form><div class="admin-list-heading"><h2>Опубликованные отзывы</h2><span class="section-count">${String(list.length).padStart(2,"0")}</span></div><div class="admin-list">${list.length?list.map(row=>`<article class="admin-review-row"><div class="admin-review-main"><strong>${esc(row.title||"Отзыв")}</strong><span>${esc(row.name||"Автор")} · ${esc(row.project||"Toolgool")}${row.contactUrl?` · ${esc(row.contactUrl)}`:" · без ссылки"}</span></div><div class="admin-row-actions"><button class="secondary-button" data-edit="${esc(row.id)}">Изменить</button><button class="danger-button" data-delete="${esc(row.id)}">Удалить</button></div></article>`).join(""):'<div class="empty-state"><h3>Пока отзывов нет</h3><p>Добавь первый отзыв в форме выше.</p></div>'}</div></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
+  appRoot.innerHTML = `${header()}<main class="admin-panel"><div class="section-label">ЗАКРЫТАЯ ЗОНА / TL REVIEWS</div><h1 class="admin-page-title">Управление отзывами</h1><p class="admin-page-intro">Опубликованный отзыв сразу появится на TL Reviews. Добавь ссылку, если читатели должны связаться с автором.</p><div class="admin-tabs"><a href="?admin=1" class="active">Отзывы</a><a href="https://support.toolgool.site/?admin=1">Входящие обращения ↗</a><a href="https://reviews.toolgool.site/">Открыть сайт ↗</a></div><div class="review-workflow-grid"><section class="review-invite-manager"><div class="review-section-heading"><div><div class="section-label">ШАГ 01 / ПРИГЛАШЕНИЕ</div><h2>Создать ссылку</h2></div><span class="review-heading-mark">01</span></div><p>Каждая ссылка принимает один отзыв. После отправки он появится в очереди на проверку.</p><form id="review-invite-form" class="review-invite-form"><label class="field"><span>Метка для тебя <small>необязательно</small></span><input name="label" maxlength="50" placeholder="Например, кому отправишь"><small class="field-hint">Пометка видна только тебе. Автор укажет ник в своей форме.</small></label><button class="primary-button" type="submit"><span>Создать одноразовую ссылку</span><span aria-hidden="true">↗</span></button></form><div id="review-invite-result" class="review-invite-result" hidden></div><div class="review-subsection-title"><span>АКТИВНЫЕ ССЫЛКИ</span><button id="cleanup-closed-invites" class="cleanup-invites-button" type="button">Очистить закрытые</button></div><div id="review-invite-list" class="review-invite-list"><div class="empty-state">Загружаю ссылки…</div></div></section><section class="review-queue-section" id="review-submissions"><div class="review-section-heading"><div><div class="section-label">ШАГ 02 / ПРОВЕРКА</div><h2>На одобрение</h2></div><span id="review-queue-count" class="review-heading-mark">…</span></div><p>Проверь текст и контакт автора. Только после одобрения отзыв появится публично.</p><div id="review-queue-list" class="review-queue-list"><div class="empty-state">Загружаю отзывы…</div></div></section></div><div class="admin-editor-heading"><div><div class="section-label">${isEdit ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ ПУБЛИКАЦИЯ"}</div><h2>${isEdit ? "Изменить отзыв" : "Добавить отзыв"}</h2></div><span class="editor-step">01 <i></i> 02</span></div><form id="review-form" class="admin-form"><label class="field"><span>Автор</span><input name="name" maxlength="50" required value="${esc(item.name||"")}" placeholder="Имя или ник"></label><label class="field"><span>Проект</span><input name="project" maxlength="40" required value="${esc(item.project||"")}" placeholder="Например, TL Plugins"></label><label class="field wide"><span>Заголовок отзыва</span><input name="title" maxlength="80" required value="${esc(item.title||"")}" placeholder="Коротко о впечатлении"></label><label class="field wide"><span>Текст отзыва</span><textarea name="text" maxlength="1200" minlength="8" required placeholder="Что человек думает о проекте?">${esc(item.text||"")}</textarea><small class="field-hint">До 1200 символов</small></label><label class="field"><span>Оценка</span><select name="rating">${[5,4,3,2,1].map(n=>`<option value="${n}" ${Number(item.rating||5)===n?"selected":""}>${n} из 5</option>`).join("")}</select></label><label class="field"><span>Связь с автором <small>необязательно</small></span><input name="contactUrl" type="url" maxlength="500" value="${esc(item.contactUrl||"")}" placeholder="https://t.me/username"><small class="field-hint">Ссылка будет открываться в новой вкладке.</small></label><div id="save-error" class="form-error wide"></div><div class="admin-actions"><button class="primary-button" type="submit"><span>${isEdit?"Сохранить изменения":"Опубликовать отзыв"}</span><span aria-hidden="true">↗</span></button>${isEdit?'<button id="cancel-edit" class="secondary-button" type="button">Отмена</button>':''}</div></form><div class="admin-list-heading"><h2>Опубликованные отзывы</h2><span class="section-count">${String(list.length).padStart(2,"0")}</span></div><div class="admin-list">${list.length?list.map(row=>`<article class="admin-review-row"><div class="admin-review-main"><strong>${esc(row.title||"Отзыв")}</strong><span>${esc(row.name||"Автор")} · ${esc(row.project||"Toolgool")}${row.contactUrl?` · ${esc(row.contactUrl)}`:" · без ссылки"}</span></div><div class="admin-row-actions"><button class="secondary-button" data-edit="${esc(row.id)}">Изменить</button><button class="danger-button" data-delete="${esc(row.id)}">Удалить</button></div></article>`).join(""):'<div class="empty-state"><h3>Пока отзывов нет</h3><p>Добавь первый отзыв в форме выше.</p></div>'}</div></main>${footer()}<div id="toast" class="status" role="status" aria-live="polite"></div>`;
   document.querySelector("#review-form").addEventListener("submit", saveReview);
+  document.querySelector("#review-invite-form").addEventListener("submit", createReviewInvite);
+  document.querySelector("#cleanup-closed-invites").addEventListener("click", cleanupClosedReviewInvites);
+  renderReviewWorkflow();
   document.querySelector("#cancel-edit")?.addEventListener("click", () => { params.delete("edit"); history.replaceState({},"",`${location.pathname}?admin=1`); renderAdminPanel(); });
   document.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>{params.set("edit",button.dataset.edit);history.replaceState({},"",`${location.pathname}?admin=1&edit=${encodeURIComponent(button.dataset.edit)}`);renderAdminPanel(button.dataset.edit);}));
   document.querySelectorAll("[data-delete]").forEach(button=>button.addEventListener("click",()=>deleteReview(button.dataset.delete)));
