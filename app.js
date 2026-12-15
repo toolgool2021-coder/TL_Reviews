@@ -312,7 +312,22 @@ async function castVote(id, value, button) {
     notify(oldValue === value ? "Оценка убрана" : "Спасибо за оценку");
   } catch (error) {
     console.error("Vote failed", error);
-    notify("Не удалось сохранить оценку. Проверь доступ Firebase.");
+    const code = String(error?.code || error?.message || "");
+    const normalizedCode = code.toLowerCase();
+    const message = code === "auth/operation-not-allowed"
+      ? "В TL Reviews отключён анонимный вход Firebase."
+      : code === "auth/unauthorized-domain"
+        ? "Домен reviews.toolgool.site не разрешён в Firebase Authentication."
+        : normalizedCode.includes("permission_denied") || normalizedCode.includes("permission-denied")
+          ? "Firebase запретил запись голоса. Проверь правила reviewVotes."
+          : normalizedCode.includes("api-key-not-valid") || normalizedCode.includes("invalid-api-key")
+            ? "Firebase отклонил API-ключ TL Reviews."
+            : code === "auth/network-request-failed"
+              ? "Firebase недоступен по сети. Повтори попытку."
+              : code
+                ? "Ошибка Firebase: " + code
+                : "Не удалось связаться с Firebase. Проверь интернет и настройки проекта."; 
+    notify(message);
   } finally { siblings.forEach(b=>b.disabled=false); }
 }
 function notify(message) {
