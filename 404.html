@@ -62,7 +62,7 @@
     @keyframes sheen{0%,58%{left:-35%}82%,100%{left:130%}}
     @keyframes slow-drift{to{transform:translate3d(2%,1%,0) scale(1.04)}}
     @media(max-width:760px){body{padding:12px}.page{min-height:calc(100svh - 24px);border-radius:22px}.topbar,.footer{padding:18px 20px}.content{grid-template-columns:1fr;gap:4px;padding:38px 24px 26px}.art{grid-row:1;min-height:220px}.orbit{width:min(54vw,220px)}.orbit-core{width:128px;height:128px}.orbit-core svg{width:58px;height:58px}.label-a{right:2%;top:8%}.label-b{left:2%;bottom:8%}h1{font-size:clamp(36px,10vw,54px)}.body-copy{font-size:14px;margin:16px 0 24px}.button{flex:1 1 170px}.footer-note{font-size:8px}}
-    @media(prefers-reduced-motion:reduce){.map-drift,.orbit,.orbit-reverse,.route-node,.frame-turn,.pin-float,.label-float{animation-duration:12s!important}.core-pulse,.signal,.star-twinkle,.sheen,.light-sweep{animation-duration:5s!important}}</style>
+    @media(prefers-reduced-motion:reduce){.map-drift,.orbit,.orbit-reverse,.route-node,.frame-turn,.pin-float,.label-float{animation-duration:12s!important}.core-pulse,.signal,.star-twinkle,.sheen,.light-sweep{animation-duration:5s!important}}.arrow{font-size:0!important;display:inline-grid;place-items:center;width:18px;height:18px}.arrow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.55;transition:transform .25s}.button:hover .arrow svg{transform:translate(3px,-3px)}.orbit-track{animation-duration:8s!important}.orbit{animation-duration:5s!important}.planet{animation-duration:3s!important}.planet-b{animation-duration:3.8s!important}.star{animation-duration:1.55s!important}.orbit-core:before{animation-duration:1.8s!important}.float-label{animation-duration:2.4s!important}.page:before{animation-duration:9s!important}body:after{animation-duration:12s!important}@media(prefers-reduced-motion:reduce){.orbit-track,.orbit,.planet,.planet-b,.star,.orbit-core:before,.float-label,.page:before,body:after{animation-duration:8s!important}.dot-pulse{animation-duration:3s!important}}</style>
 </head>
 <body>
   <main class="page">
@@ -76,7 +76,7 @@
         <h1 id="title">Эта история<br>не попала в ленту.</h1>
         <p class="body-copy">Похоже, такой страницы нет. Вернись к отзывам или открой центр поддержки, если искал нужный проект.</p>
         <nav class="actions" aria-label="Куда перейти">
-          <a class="button button-primary" href="/"><span>К отзывам</span><span class="arrow" aria-hidden="true">↗</span></a>
+          <a class="button button-primary" href="/"><span>К отзывам</span><span class="arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 12 12 4M5 4h7v7"/></svg></span></a>
           <a class="button" href="https://support.toolgool.site/"><span>Центр поддержки</span><span class="arrow" aria-hidden="true">↗</span></a>
         </nav>
       </div>
