@@ -180,6 +180,7 @@ function startHeroQuotes() {
     el.style.minHeight = Math.ceil(height) + "px";
   };
   next(); measure();
+  if (!reducedMotion()) el.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"translateY(0)"}],{duration:520,easing:"cubic-bezier(.16,1,.3,1)"});
   const progress = document.querySelector(".quote-progress > i");
   const restartProgress = () => { if (!progress || reducedMotion()) return; progress.getAnimations().forEach(a=>a.cancel()); progress.animate([{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:8000,fill:"forwards"}); };
   restartProgress();
@@ -195,6 +196,7 @@ function startHeroQuotes() {
     const words=el.textContent.split(/\s+/);el.replaceChildren();
     const line=document.createElement("span");line.className="quote-words";el.append(line);
     words.forEach((word,i)=>{if(i)line.append(" ");const span=document.createElement("span");span.textContent=word;line.append(span);span.animate([{opacity:0,transform:"translateY(12px)",filter:"blur(4px)"},{opacity:1,transform:"translateY(0)",filter:"blur(0px)"}],{duration:580,delay:i*42,fill:"backwards",easing:"cubic-bezier(.16,1,.3,1)"});});
+    const card=el.closest(".hero-card");if(card){card.classList.remove("quote-change");void card.offsetWidth;card.classList.add("quote-change");card.addEventListener("animationend",()=>card.classList.remove("quote-change"),{once:true});}
   },8000);
 }
 
@@ -234,10 +236,12 @@ function renderRatingSummary() {
   const avg = total ? counts.reduce((a,b,i)=>a+b*i,0)/total : 0;
   const key = counts.join(",");
   if (el.dataset.key === key) return;
+  const previousCounts=(el.dataset.key||"").split(",").map(Number);
   const previousAvg=Number(el.dataset.avg||0);el.dataset.avg=String(avg);
   el.dataset.key = key;
   el.hidden = false;
   el.innerHTML = `<div class="rating-overview"><div class="section-label">ОЦЕНКА СООБЩЕСТВА</div><div class="rating-big"><span class="rating-value">${total ? avg.toFixed(1).replace(".",",") : "—"}</span><small> / 5</small></div><div class="rating-summary-stars" aria-label="Средняя оценка ${avg.toFixed(1)} из 5"><span>★★★★★</span><span aria-hidden="true" style="width:${avg/5*100}%">★★★★★</span></div><div class="rating-total">Оценок: ${total}</div></div><div class="rating-distribution">${[5,4,3,2,1].map(n=>{const pct=total?counts[n]/total*100:0;return `<div class="rating-dist-row" aria-label="${n} звёзд: ${counts[n]} оценок"><span>${n} <small>★</small></span><div class="rating-track"><i style="--rating-width:${pct}%"></i></div><span class="rating-dist-count">${counts[n]}</span></div>`;}).join("")}</div>`;
+  if(previousCounts.length===6&&!reducedMotion())el.querySelectorAll(".rating-dist-row").forEach((row,index)=>{const n=5-index,node=row.querySelector(".rating-dist-count");if(previousCounts[n]!==counts[n]){node.classList.remove("count-bump");void node.offsetWidth;node.classList.add("count-bump");node.addEventListener("animationend",()=>node.classList.remove("count-bump"),{once:true});}});
   if(total && !reducedMotion()){const node=el.querySelector(".rating-value");const start=performance.now();const tick=now=>{if(!node.isConnected)return;const t=Math.min(1,(now-start)/700);node.textContent=(previousAvg+(avg-previousAvg)*(1-Math.pow(1-t,3))).toFixed(1).replace(".",",");if(t<1)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
 }
 function renderReviews() {
@@ -272,7 +276,7 @@ function renderReviews() {
       const active=Number(votes[id]?.[authUser?.uid]||0)===value;
       const old=button.lastElementChild.textContent, count=String(value===1?counts.up:counts.down);
       button.classList.toggle("active",active); button.setAttribute("aria-pressed",String(active));
-      if(old!==count){button.lastElementChild.textContent=count;if(!reducedMotion())button.lastElementChild.animate([{transform:"translateY(5px)",opacity:.4},{transform:"translateY(0)",opacity:1}],{duration:280});}
+      if(old!==count){const number=button.lastElementChild;number.textContent=count;number.classList.remove("count-bump");void number.offsetWidth;number.classList.add("count-bump");number.addEventListener("animationend",()=>number.classList.remove("count-bump"),{once:true});if(!reducedMotion())number.animate([{transform:"translateY(5px)",opacity:.4},{transform:"translateY(0)",opacity:1}],{duration:280});}
     });
     return;
   }
